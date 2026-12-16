@@ -3,6 +3,7 @@
 const express = require('express');
 const { ObjectId } = require('mongodb');
 const { ITEM_FIELDS, validateItem, validateItemPatch } = require('../validation');
+const { ownerFilter } = require('../auth');
 
 // Item ids are MongoDB ObjectIds; accept their hex form and fall back to the raw string.
 const itemId = id => (/^[a-f0-9]{24}$/i.test(id) ? new ObjectId(id) : id);
@@ -21,12 +22,14 @@ function serializeItem(item) {
   return result;
 }
 
+// Every query includes the owner (req.userId, set by requireUser in auth.js), so people only ever see,
+// change or delete their own items. Asking for someone else's item id answers 404, as if it didn't exist.
 function itemsRouter(collection) {
   const router = express.Router();
 
   router.get('/', async (req, res, next) => {
     try {
-      const items = await collection.find({}).sort({ _id: 1 }).toArray();
+      const items = await collection.find(ownerFilter(req.userId)).sort({ _id: 1 }).toArray();
       res.json({ items: items.map(serializeItem) });
     } catch (err) { next(err); }
   });
@@ -43,6 +46,7 @@ function itemsRouter(collection) {
     // `goals` holds every category; `goal` mirrors the first one for older clients.
     item.goals = (req.body.goals ?? (item.goal ? [item.goal] : [])).map(goal => goal.trim());
     if (req.body.goals) item.goal = item.goals[0] || '';
+    if (req.userId) item.userId = req.userId;
     try {
       const result = await collection.insertOne(item);
       res.status(201).json({ item: serializeItem({ ...item, _id: result.insertedId }) });
@@ -61,7 +65,7 @@ function itemsRouter(collection) {
     }
     if (Array.isArray(update.notes)) update.notes = update.notes.map(({ text, createdAt }) => ({ text: text.trim(), createdAt }));
     try {
-      const item = await collection.findOneAndUpdate({ _id: itemId(req.params.id) }, { $set: update }, { returnDocument: 'after' });
+      const item = await collection.findOneAndUpdate({ _id: itemId(req.params.id), ...ownerFilter(req.userId) }, { $set: update }, { returnDocument: 'after' });
       if (!item) return res.status(404).json({ error: 'Item not found' });
       res.json({ item: serializeItem(item) });
     } catch (err) { next(err); }
@@ -69,7 +73,7 @@ function itemsRouter(collection) {
 
   router.delete('/:id', async (req, res, next) => {
     try {
-      const result = await collection.deleteOne({ _id: itemId(req.params.id) });
+      const result = await collection.deleteOne({ _id: itemId(req.params.id), ...ownerFilter(req.userId) });
       if (!result.deletedCount) return res.status(404).json({ error: 'Item not found' });
       res.status(204).end();
     } catch (err) { next(err); }

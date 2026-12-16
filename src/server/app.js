@@ -4,17 +4,27 @@ const path = require('node:path');
 const express = require('express');
 const { itemsRouter } = require('./routes/items');
 const { settingsRouter } = require('./routes/settings');
+const { requireUser, verifierFromEnv } = require('./auth');
 
 // Only this folder is served to the browser, so server code and config never are.
 const PUBLIC_DIR = path.join(__dirname, '..', '..', 'public');
 
-function createApp(itemsCollection, settingsCollection) {
+// `verifyUser` checks a Supabase login token; by default it is built from SUPABASE_URL / SUPABASE_ANON_KEY
+// (null when those aren't set, which turns login off). Tests pass their own.
+function createApp(itemsCollection, settingsCollection, { verifyUser = verifierFromEnv() } = {}) {
   const app = express();
   app.disable('x-powered-by');
 
   app.use('/api', express.json({ limit: '3mb', strict: false }));
-  app.use('/api/items', itemsRouter(itemsCollection));
-  app.use('/api/settings', settingsRouter(settingsCollection));
+  const user = requireUser(verifyUser);
+  app.use('/api/items', user, itemsRouter(itemsCollection));
+  app.use('/api/settings', user, settingsRouter(settingsCollection));
+  // Supabase settings for the login screens. Both values are public by design (the anon key only allows
+  // what Supabase's own rules allow), so they're safe to send to the browser. They live in .env / Vercel
+  // so each environment can point at its own Supabase project. Missing values turn login off.
+  app.get('/api/config', (req, res) => {
+    res.json({ supabaseUrl: process.env.SUPABASE_URL || null, supabaseAnonKey: process.env.SUPABASE_ANON_KEY || null });
+  });
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 
   app.use(express.static(PUBLIC_DIR, { dotfiles: 'ignore', redirect: false }));

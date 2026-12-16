@@ -9,6 +9,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Aleo:wght@400&family=Literata:wght@300;400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="./css/base.css">
     <link rel="stylesheet" href="./css/onboarding.css">
+    <link rel="stylesheet" href="./css/auth.css">
     <link rel="stylesheet" href="./css/journey.css">
     <link rel="stylesheet" href="./css/calendar.css">
     <link rel="stylesheet" href="./css/add-flow.css">
@@ -20,6 +21,9 @@
     <link rel="stylesheet" href="./css/device.css">
     <!-- Screens register themselves on window; app.js loads last and wires them together. -->
     <script defer src="./js/device.js"></script>
+    <!-- Supabase Auth client (accounts for log in / sign up), pinned to one version and checked by hash. -->
+    <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
+    <script defer src="./js/auth.js"></script>
     <script defer src="./js/onboarding.js"></script>
     <script defer src="./js/journey.js"></script>
     <script defer src="./js/add-flow.js"></script>

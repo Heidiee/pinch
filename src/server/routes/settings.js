@@ -3,8 +3,10 @@
 const express = require('express');
 const { DEFAULT_SETTINGS, validateSettings } = require('../validation');
 
-// All settings live in one shared document.
+// Each user has their own settings document ("user:<Supabase user id>"). With login off, everyone
+// shares the original "app" document.
 const SETTINGS_ID = 'app';
+const settingsId = (userId) => (userId ? `user:${userId}` : SETTINGS_ID);
 
 function serializeSettings(doc) {
   const result = {};
@@ -17,7 +19,7 @@ function settingsRouter(collection) {
 
   router.get('/', async (req, res, next) => {
     try {
-      res.json({ settings: serializeSettings(collection && await collection.findOne({ _id: SETTINGS_ID })) });
+      res.json({ settings: serializeSettings(collection && await collection.findOne({ _id: settingsId(req.userId) })) });
     } catch (err) { next(err); }
   });
 
@@ -28,8 +30,8 @@ function settingsRouter(collection) {
     const update = { ...req.body };
     if (update.categories) update.categories = update.categories.map(({ name, color }) => ({ name: name.trim(), color }));
     try {
-      await collection.updateOne({ _id: SETTINGS_ID }, { $set: update }, { upsert: true });
-      res.json({ settings: serializeSettings(await collection.findOne({ _id: SETTINGS_ID })) });
+      await collection.updateOne({ _id: settingsId(req.userId) }, { $set: update }, { upsert: true });
+      res.json({ settings: serializeSettings(await collection.findOne({ _id: settingsId(req.userId) })) });
     } catch (err) { next(err); }
   });
 
